@@ -1,0 +1,37 @@
+[library]
+# Scan direct children of $HOME/Games unless a different folder is set.
+# games_dir = "/home/you/Games"
+# discover = false # Manual TOML entries only.
+
+[theme]
+background = "#090e16"
+accent = "#65f5cb"
+# Optional: custom TrueType/OpenType font. Relative paths start here.
+# font = "fonts/MyFont.ttf"
+
+[splash]
+min_ms = 240
+fade_ms = 220
+# How long to wait for a matching window (seconds).
+timeout_secs = 45
+
+# Add one [[games]] block per title, in the order you want them displayed.
+# [[games]]
+# id = "my-game" # Optional stable key for local session history.
+# title = "My Game"
+# command = ["/path/to/my-game", "--fullscreen"]
+# category = "Adventure"
+# description = "Explore at your own pace."
+# artwork = "art/my-game.webp"
+# accent = "#ffbe76"
+# cwd = "/path/to"
+# For wrappers or external starters; inspect with `niri msg windows`.
+# [games.window]
+# app_id = "com.example.MyGame"
+# title_contains = "My Game"
+
+# [[games]]
+# title = "My Steam Game"
+# command = ["steam", "-applaunch", "123456"]
+# [games.window]
+# app_id = "steam_app_123456"
