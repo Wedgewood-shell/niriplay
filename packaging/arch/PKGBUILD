@@ -1,0 +1,47 @@
+# Local Arch package for niriplay.
+# Do not run makepkg here directly: scripts/package-arch.sh copies this file,
+# sets pkgver from Cargo.toml, and creates the source tarball it expects.
+
+pkgname=niriplay
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="A native big-screen game launcher for niri"
+url="https://github.com/Wedgewood-shell/niriplay"
+arch=(x86_64)
+options=(!debug)
+license=(UNKNOWN)
+depends=(
+  fontconfig
+  sdl3
+  ttf-dejavu
+  wayland
+)
+# Rust is expected from the active toolchain (cargo and rustc on PATH).
+makedepends=(pkgconf)
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  export CARGO_TARGET_DIR=target
+  cargo test --frozen --release
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 target/release/niriplay -t "$pkgdir/usr/bin/"
+  install -Dm644 README.md niriplay.example.toml -t "$pkgdir/usr/share/doc/$pkgname/"
+  install -Dm644 docs/*.webp -t "$pkgdir/usr/share/doc/$pkgname/docs/"
+  install -Dm644 packaging/niriplay.desktop -t "$pkgdir/usr/share/applications/"
+}

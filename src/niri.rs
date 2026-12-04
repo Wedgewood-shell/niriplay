@@ -89,6 +89,8 @@ struct Window {
     title: Option<String>,
     #[serde(default)]
     is_focused: bool,
+    // Missing on niri builds that don't support the launcher IPC.
+    is_exclusive: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -359,6 +361,7 @@ fn run(
     let mut command = Command::new(&game.command[0]);
     command
         .args(&game.command[1..])
+        .env("NIRI_EXCLUSIVE", "1")
         .stdin(Stdio::null())
         .process_group(0);
     if let Some(cwd) = &game.cwd {
@@ -391,6 +394,24 @@ fn run(
             (Some(id), Some((previous, since, started_unix_ms))) if id == previous => {
                 if now - since >= Duration::from_millis(100) {
                     check_cancel()?;
+                    // XWayland does not forward the game's environment. Apply fullscreen and
+                    // exclusive input to the matched window without toggling either state.
+                    if windows
+                        .current
+                        .get(&id)
+                        .and_then(|w| w.is_exclusive)
+                        .is_some()
+                        && let Err(e) = request(
+                            path,
+                            json!({"SetWindowExclusive": {
+                                "id": id, "exclusive": true, "fullscreen": true
+                            }}),
+                        )
+                    {
+                        eprintln!(
+                            "niriplay: couldn't set fullscreen and exclusive input for window #{id}: {e:#}"
+                        );
+                    }
                     let start = sessions::Start {
                         window_id: id,
                         game_id: game.session_key().into(),

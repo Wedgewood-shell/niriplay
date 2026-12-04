@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Niriplay
+GenericName=Game Launcher
+Comment=Controller-first full-screen game launcher for niri
+Exec=niriplay
+Terminal=false
+Categories=Game;
+Keywords=games;launcher;controller;niri;

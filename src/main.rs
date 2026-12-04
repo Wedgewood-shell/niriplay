@@ -1,9 +1,12 @@
 mod art;
+mod assets;
 mod config;
 mod game_menu;
 mod layer;
+mod meta;
 mod niri;
 mod sessions;
+mod shape;
 mod toplevel;
 mod ui;
 mod xwayland;
@@ -151,7 +154,7 @@ enum Action {
 
 struct Navigation {
     selected: usize,
-    scroll: f32,
+    focus: f32,
     reveal: f32,
     with_pad: bool,
     view: View,
@@ -191,10 +194,10 @@ impl Navigation {
     }
 
     fn animate(&mut self, games: usize, dt: f32) -> bool {
-        let target = self.selected.saturating_sub(2).min(games.saturating_sub(5)) as f32;
-        let delta = target - self.scroll;
+        let target = self.selected.min(games.saturating_sub(1)) as f32;
+        let delta = target - self.focus;
         let change = delta != 0. || self.reveal < 1.;
-        self.scroll = if delta.abs() < 0.005 {
+        self.focus = if delta.abs() < 0.005 {
             target
         } else if delta.abs() > 5. {
             target - delta.signum() * 2.
@@ -218,7 +221,12 @@ fn launcher(cfg: &Config, path: &Path, record: bool) -> Result<()> {
     let mut history = None;
     let (mut canvas, mut layer) = layer::Layer::new(video, output)?;
     let creator = canvas.texture_creator();
-    let mut ui = Ui::new(&creator, cfg.theme.font.as_deref())?;
+    let mut ui = Ui::new(
+        &creator,
+        cfg.theme.font.as_deref(),
+        cfg.theme.wallpaper.as_deref(),
+        cfg.theme.wallpaper_blur,
+    )?;
     let mut events = sdl(sdl_ctx.event_pump())?;
     let gamepads = sdl_ctx.gamepad().ok();
     let mut pads: HashMap<JoystickId, Gamepad> = HashMap::new();
@@ -232,7 +240,7 @@ fn launcher(cfg: &Config, path: &Path, record: bool) -> Result<()> {
     }
     let mut nav = Navigation {
         selected: 0,
-        scroll: 0.,
+        focus: 0.,
         reveal: 1.,
         with_pad: !pads.is_empty(),
         view: View::Library,
@@ -249,6 +257,8 @@ fn launcher(cfg: &Config, path: &Path, record: bool) -> Result<()> {
     let mut menu: Option<game_menu::Menu> = None;
     let mut telemetry = game_menu::Telemetry::default();
     let mut next_telemetry = Instant::now();
+    let mut bar = game_menu::Telemetry::read(None);
+    let mut next_bar = Instant::now() + Duration::from_secs(5);
     let mut close_request: Option<std::sync::mpsc::Receiver<Result<()>>> = None;
     'window: loop {
         let first = if wait_ms > 0 {
@@ -427,7 +437,14 @@ fn launcher(cfg: &Config, path: &Path, record: bool) -> Result<()> {
         let dt = (now - last).as_secs_f32().min(0.05);
         last = now;
         let moving = nav.animate(cfg.games.len(), dt);
-        dirty |= moving | ui.supply(cfg, nav.selected, nav.scroll)?;
+        let browsing = matches!(nav.view, View::Library);
+        if browsing && now >= next_bar {
+            let data = game_menu::Telemetry::read(None);
+            dirty |= data != bar;
+            bar = data;
+            next_bar = now + Duration::from_secs(5);
+        }
+        dirty |= moving | ui.supply(cfg, nav.selected, nav.focus)?;
         if let Some(rx) = &history_query {
             match rx.try_recv() {
                 Ok(Ok(summary)) => {
@@ -483,7 +500,8 @@ fn launcher(cfg: &Config, path: &Path, record: bool) -> Result<()> {
                             config: cfg,
                             path,
                             selected: nav.selected,
-                            scroll: nav.scroll,
+                            focus: nav.focus,
+                            status: &bar,
                             reveal: nav.reveal,
                             pad: nav.with_pad,
                             history: None,
@@ -551,7 +569,8 @@ fn launcher(cfg: &Config, path: &Path, record: bool) -> Result<()> {
                                     config: cfg,
                                     path,
                                     selected: nav.selected,
-                                    scroll: nav.scroll,
+                                    focus: nav.focus,
+                                    status: &bar,
                                     reveal: nav.reveal,
                                     pad: nav.with_pad,
                                     history: None,
@@ -573,7 +592,8 @@ fn launcher(cfg: &Config, path: &Path, record: bool) -> Result<()> {
                                     config: cfg,
                                     path,
                                     selected: nav.selected,
-                                    scroll: nav.scroll,
+                                    focus: nav.focus,
+                                    status: &bar,
                                     reveal: nav.reveal,
                                     pad: nav.with_pad,
                                     history: history.as_ref(),
@@ -627,7 +647,8 @@ fn launcher(cfg: &Config, path: &Path, record: bool) -> Result<()> {
                     config: cfg,
                     path,
                     selected: nav.selected,
-                    scroll: nav.scroll,
+                    focus: nav.focus,
+                    status: &bar,
                     reveal: nav.reveal,
                     pad: nav.with_pad,
                     history: history.as_ref(),

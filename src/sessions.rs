@@ -199,6 +199,7 @@ pub struct Totals {
     pub focused_ms: u64,
     pub last_open_ms: u64,
     pub last_focused_ms: u64,
+    pub last_ended_unix_ms: u64,
 }
 
 pub type Summary = HashMap<String, Totals>;
@@ -210,6 +211,7 @@ fn summarize(history: Vec<Session>) -> Summary {
         if totals.count == 0 {
             totals.last_open_ms = session.open_ms;
             totals.last_focused_ms = session.focused_ms;
+            totals.last_ended_unix_ms = session.ended_unix_ms;
         }
         totals.count += 1;
         totals.open_ms = totals.open_ms.saturating_add(session.open_ms);
@@ -233,6 +235,21 @@ pub fn duration(ms: u64) -> String {
         seconds @ 60..=3599 => format!("{}m {:02}s", seconds / 60, seconds % 60),
         seconds => format!("{}h {:02}m", seconds / 3600, seconds / 60 % 60),
     }
+}
+
+/// "5 mins ago" style text for a Unix-millisecond timestamp.
+pub fn ago(then_ms: u64, now_ms: u64) -> String {
+    let secs = now_ms.saturating_sub(then_ms) / 1000;
+    let (n, unit) = match secs {
+        0..=59 => return "Just now".into(),
+        60..=3599 => (secs / 60, "min"),
+        3600..=86_399 => (secs / 3600, "hr"),
+        86_400..=604_799 => (secs / 86_400, "day"),
+        604_800..=2_591_999 => (secs / 604_800, "week"),
+        2_592_000..=31_535_999 => (secs / 2_592_000, "month"),
+        _ => (secs / 31_536_000, "year"),
+    };
+    format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
 }
 
 #[cfg(test)]
@@ -291,8 +308,18 @@ mod tests {
                 open_ms: 5100,
                 focused_ms: 4000,
                 last_open_ms: 5000,
-                last_focused_ms: 4000
+                last_focused_ms: 4000,
+                last_ended_unix_ms: session.ended_unix_ms,
             }
         );
+    }
+
+    #[test]
+    fn ago_picks_a_readable_unit() {
+        assert_eq!(ago(10_000, 10_500), "Just now");
+        assert_eq!(ago(0, 60_000), "1 min ago");
+        assert_eq!(ago(0, 3 * 3_600_000), "3 hrs ago");
+        assert_eq!(ago(0, 3 * 86_400_000), "3 days ago");
+        assert_eq!(ago(5, 0), "Just now");
     }
 }

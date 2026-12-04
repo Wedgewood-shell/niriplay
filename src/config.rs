@@ -1,3 +1,4 @@
+use crate::assets::{self, Assets};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Deserializer};
 use std::{
@@ -107,17 +108,24 @@ fn scan_games(root: &Path) -> io::Result<Vec<Game>> {
         } else {
             vec!["bash".into(), script.into_os_string()]
         };
-        games.push(Game {
-            id: None,
+        // The folder name is the stable key, so a sidecar can retitle the
+        // game without orphaning its playtime history.
+        let mut game = Game {
+            id: Some(title.clone()),
             title,
             command,
             cwd: Some(cwd),
-            category: Some("Local game".into()),
+            category: None,
             description: None,
             artwork: None,
             accent: None,
             window: WindowMatch::default(),
-        });
+            assets: Assets::default(),
+        };
+        assets::apply_sidecar(&mut game, true);
+        assets::discover_assets(&mut game);
+        game.category.get_or_insert_with(|| "Local game".into());
+        games.push(game);
     }
     games.sort_by_cached_key(|game| (game.title.to_lowercase(), game.title.clone()));
     Ok(games)
@@ -129,6 +137,10 @@ pub struct Theme {
     pub background: Rgb,
     pub accent: Rgb,
     pub font: Option<PathBuf>,
+    /// Image (PNG, JPEG or WebP) drawn behind the library.
+    pub wallpaper: Option<PathBuf>,
+    /// Gaussian blur for the wallpaper, in pixels of a 1080p-high screen.
+    pub wallpaper_blur: f32,
 }
 impl Default for Theme {
     fn default() -> Self {
@@ -136,6 +148,8 @@ impl Default for Theme {
             background: Rgb(9, 14, 22),
             accent: Rgb(101, 245, 203),
             font: None,
+            wallpaper: None,
+            wallpaper_blur: 0.,
         }
     }
 }
@@ -166,11 +180,14 @@ pub struct Game {
     pub command: Vec<OsString>,
     pub category: Option<String>,
     pub description: Option<String>,
-    pub artwork: Option<PathBuf>,
     pub accent: Option<Rgb>,
     pub cwd: Option<PathBuf>,
     #[serde(default)]
     pub window: WindowMatch,
+    /// Legacy spelling of `assets.cover`.
+    pub artwork: Option<PathBuf>,
+    #[serde(default)]
+    pub assets: Assets,
 }
 
 fn command_args<'de, D: Deserializer<'de>>(de: D) -> std::result::Result<Vec<OsString>, D::Error> {
@@ -228,6 +245,11 @@ fn parse(data: &str, path: &Path) -> Result<Config> {
         }
     };
     resolve(&mut cfg.theme.font);
+    resolve(&mut cfg.theme.wallpaper);
+    ensure!(
+        (0. ..=100.).contains(&cfg.theme.wallpaper_blur),
+        "wallpaper_blur must be 0–100"
+    );
     ensure!(
         cfg.library
             .games_dir
@@ -271,12 +293,20 @@ fn parse(data: &str, path: &Path) -> Result<Config> {
             "game #{n}: window match fields cannot be blank"
         );
         resolve(&mut g.artwork);
+        resolve(&mut g.assets.cover);
+        resolve(&mut g.assets.hero);
+        resolve(&mut g.assets.logo);
+        if g.assets.cover.is_none() {
+            g.assets.cover = g.artwork.take();
+        }
         resolve(&mut g.cwd);
         if Path::new(&g.command[0]).is_relative() && g.command[0].as_encoded_bytes().contains(&b'/')
         {
             let root = g.cwd.as_ref().unwrap_or(&base);
             g.command[0] = root.join(&g.command[0]).into_os_string();
         }
+        assets::apply_sidecar(g, false);
+        assets::discover_assets(g);
     }
     Ok(cfg)
 }
@@ -327,6 +357,7 @@ pub fn demo() -> Result<Config> {
             accent: Some(accent),
             cwd: None,
             window: WindowMatch::default(),
+            assets: Assets::default(),
         })
         .collect();
     Ok(Config {
@@ -358,7 +389,7 @@ mod tests {
             ["/tmp/library/games/foo/./start", "a b", "$(pwd)"]
         );
         assert_eq!(
-            g.artwork.as_deref(),
+            g.assets.cover.as_deref(),
             Some(Path::new("/tmp/library/images/foo.webp"))
         );
     }
@@ -369,10 +400,8 @@ mod tests {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
-        let temp = env::temp_dir().join(format!(
-            "niriplay-discovery-{}-{stamp}",
-            std::process::id()
-        ));
+        let temp =
+            env::temp_dir().join(format!("niriplay-discovery-{}-{stamp}", std::process::id()));
         let root = temp.join("mounted-games");
         let shortcut = temp.join("Games");
         for folder in [

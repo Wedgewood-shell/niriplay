@@ -207,6 +207,8 @@ if command -v xwayland-satellite >/dev/null; then
     wait_game 'X11-smoke'
     bridge_pid=$(niri msg -j focused-window | jq -er 'select(.title == "X11-smoke" and .is_focused) | .pid')
     [[ $(readlink "/proc/$bridge_pid/exe") == */xwayland-satellite ]]
+    # Stock niri does not expose this fork's exclusive window state.
+    niri msg -j focused-window | jq -e '(has("is_exclusive") | not) or .is_exclusive' >/dev/null
     niri msg action close-window
     for _ in {1..50}; do
         "$bin" --sessions >"$work/x11-history.json"

@@ -9,22 +9,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
-name = "niriplay"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "fontdue",
- "image",
- "sdl3",
- "serde",
- "serde_json",
- "toml",
- "wayland-client",
- "wayland-protocols-wlr",
- "x11rb",
-]
-
-[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -304,6 +288,22 @@ checksum = "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b"
 dependencies = [
  "num-traits",
  "pxfm",
+]
+
+[[package]]
+name = "niriplay"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "fontdue",
+ "image",
+ "sdl3",
+ "serde",
+ "serde_json",
+ "toml",
+ "wayland-client",
+ "wayland-protocols-wlr",
+ "x11rb",
 ]
 
 [[package]]

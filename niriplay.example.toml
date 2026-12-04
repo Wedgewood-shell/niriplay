@@ -6,6 +6,10 @@
 [theme]
 background = "#090e16"
 accent = "#65f5cb"
+# Optional: image (PNG/JPEG/WebP) drawn behind the library, with optional blur
+# (0-100). Relative paths start here.
+# wallpaper = "/home/you/Pictures/Wallpapers/wallpaper.jpg"
+# wallpaper_blur = 8
 # Optional: custom TrueType/OpenType font. Relative paths start here.
 # font = "fonts/MyFont.ttf"
 
@@ -22,7 +26,7 @@ timeout_secs = 45
 # command = ["/path/to/my-game", "--fullscreen"]
 # category = "Adventure"
 # description = "Explore at your own pace."
-# artwork = "art/my-game.webp"
+# artwork = "art/my-game.webp" # or cover.png, hero.jpg, logo.png beside the game; see the README
 # accent = "#ffbe76"
 # cwd = "/path/to"
 # For wrappers or external starters; inspect with `niri msg windows`.
